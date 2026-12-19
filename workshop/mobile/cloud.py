@@ -1,4 +1,4 @@
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+﻿from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from pathlib import Path
 from dispatch28 import Tasks
@@ -15,7 +15,7 @@ dashboard=dashboard[:dashboard.index('phoneStatus();setInterval')] + """$('phone
 loadBoard();window.addEventListener('focus',()=>loadBoard())
 </script></html>"""
 dashboard=dashboard.replace('发布到手机','发布到打卡端').replace('项目内网','本站').replace('手机前台约每 3 秒同步。选点位拍照或从相册上传后，右侧会显示回执。','请在同一浏览器内打开现场打卡端。')
-dashboard=dashboard.replace('? ??????','? ??????').replace('? ??','? ??').replace('????????????','????????????????').replace('??????','????????').replace('?????????????????','????????????????')
+dashboard=dashboard.replace('② 发布拍照任务','① 发布拍照任务').replace('③ 请在','② 请在').replace('等待发布，手机会自动接收','等待发布，完成后请进入现场打卡端').replace('手机自动同步','请进入现场打卡端').replace('等待手机上传，收到照片后会自动更新','等待打卡，返回调度台即可查看回执')
 class Room:
  def __init__(self):
   self.private=Path(tempfile.mkdtemp())

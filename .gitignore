@@ -1,0 +1,5 @@
+workshop/mobile/private/
+.cache/
+__pycache__/
+*.keystore
+*.jks

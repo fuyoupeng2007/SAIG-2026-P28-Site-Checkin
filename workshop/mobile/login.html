@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>蜂鸟 · 项目登录</title><style>body{background:#123833;margin:10vh auto;width:min(87%,380px);color:white;font:16px/1.6 sans-serif}input,button{font:inherit;display:block;padding:14px;border-radius:12px;box-sizing:border-box;width:100%;border:0;margin:14px 0}button{background:#d4f779;color:#153834}</style><h1>蜂鸟 · 项目登录</h1><p>输入电脑连接页上的 10 位数字</p><form><input type=password inputmode=numeric maxlength=10 required placeholder=项目连接码><button>进入工作台</button></form><p id=msg></p><script>const ticket=new URLSearchParams(location.hash.slice(1)).get('field')
+if(ticket&&/^\d{10}$/.test(ticket)){
+ document.querySelector('form').hidden=true;msg.textContent='正在打开现场打卡…'
+ fetch('/auth',{method:'POST',headers:{'X-Project':ticket}}).then(r=>{if(r.ok)location.replace('/28#k='+ticket);else throw Error()}).catch(()=>{document.querySelector('form').hidden=false;msg.textContent='请手动输入连接码'})
+}
+document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/auth',{method:'POST',headers:{'X-Project':document.querySelector('input').value}});if(r.ok)location.reload();else msg.textContent='连接码不正确'}</script>

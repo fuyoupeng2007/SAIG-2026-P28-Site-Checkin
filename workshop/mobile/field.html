@@ -1,0 +1,163 @@
+<style>
+.hero{padding:19px;background:linear-gradient(125deg,#0b524a,#103837);color:white;border:0}.hero small{color:#d7eee5}.hero b{color:#dcfa90;font-size:32px;font-weight:650}
+.track{height:7px;background:#ffffff30;border-radius:15px;overflow:hidden}.track div{background:#d4f779;height:100%}
+#list{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}
+.pair img,.no{width:100%;aspect-ratio:4/3;object-fit:cover;background:#f2f5f1;cursor:zoom-in}.no{border:1px dashed #bfd2c9;display:grid;place-content:center;border-radius:10px;color:#66887b;font-size:13px;text-align:center}
+.pair small{display:block;margin:5px 0 0}.pair{gap:9px}#list h3{overflow-wrap:anywhere;flex:1}.number{font:600 13px monospace;color:#63847b}#list .row{gap:7px}.act>*{flex:1;padding:9px 5px}#list .warn,#list .notice{font-size:13px}.hero button{background:none;border:1px solid #ffffff50;color:#fff;padding:5px 10px;min-height:36px;font-size:13px}#pick img{aspect-ratio:4/3;object-fit:contain;background:#f0f4f2;width:100%;max-height:24vh}
+#actions{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}#actions .btn{min-height:52px;font-size:16px}.hint{font-size:12px;color:#75847d}#panel{grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr))}
+</style>
+<div class=stack><section class="hero stack"><div class="row between"><h2 id=title></h2><button id=report>导出进度表</button></div><div id=progress></div></section>
+<div id=actions><label class="btn primary">◎　拍照打卡<input hidden id=cam type=file accept="image/*" capture=environment></label><label class=btn>相册导入<input hidden id=album type=file accept="image/*" multiple></label></div>
+<div class=hint>拍一张或从相册选多张，自动匹配点位。也可在下方指定点位。</div>
+<div class="stack" id=panel>
+<details id=setup><summary>新建项目 · 批量导入点位参考图</summary><div class=stack>
+<label>新项目名称<input id=project maxlength=40 placeholder="例如 12 月市集搭建"></label>
+<label>点位名称（每行一个，可留空自动识别）<textarea rows=3 id=names placeholder="主舞台&#10;签到处"></textarea></label>
+<label>按顺序选择参考图<input id=refs type=file multiple accept="image/*"></label>
+<small>每张图建立一个点位。先读画面文字，再参考文件名，可在卡片内改名。无参考图也能先建清单。最多 40 个点位。</small>
+<button id=create class=primary>建立新项目</button>
+<label>切换已有项目<select id=projects></select></label><button id=demo>新建六点位演练</button></div></details>
+<details id=sync><summary id=syncTitle>电脑同步</summary><div class=stack>
+<label>电脑局域网 IP<input id=address inputmode=decimal placeholder="查看电脑上的连接页"></label>
+<label>项目连接码<input id=pin type=password inputmode=numeric maxlength=10 placeholder="电脑连接页内显示"></label>
+<button id=connect class=primary>连接并读取电脑项目</button><button id=disconnect>切回本机项目</button>
+<small>连接后创建与打卡自动同步。仅在可信网络使用，照片限项目内部。离线项目单独保存。</small></div></details></div>
+<nav id=tabs></nav><div id=list></div><div class=row id=tools hidden><a href="/Hive28.apk">安装安卓版</a><a href="/">电脑工作台</a></div>
+<small>请尽量与参考图保持同一角度。自动判断依据画面文字、颜色与布局，低把握结果需人工复核。进度表不含照片。</small></div>
+<dialog id=pick><div class=stack><h2>请确认打卡点位</h2><div class=split><div><img id=live><small>现场照片</small></div><div><img id=target><small>点位参考</small></div></div><div class=warn id=reason></div><select id=candidates></select><div class=split><button id=cancel>跳过</button><button id=confirm class=primary>按此点位登记</button></div></div></dialog>
+<dialog id=zoom><div class=stack><img><button onclick="$('zoom').close()">关闭</button></div></dialog>
+<!--logic-->
+const labels=['全部','已完成','缺项','不符待核','待比对']
+let data,online=false,ip='',key='',filter=0,busy=false,db,rev=-1
+const code=i=>'P'+String(i+1).padStart(2,'0')
+const fresh=(title,points)=>({title,points,id:Date.now()+'-'+Math.floor(1e6*Math.random())})
+function demoProject(){
+ return fresh('江岸创意市集 · 演练',['舞台主视觉','签到台','市集入口','新品展台','茶歇区','出口指引'].map((name,i)=>({name,ref:scene(i)})))
+}
+function status(o){return !o.photo?2:o.manual==='通过'?1:o.manual==='退回'?3:!o.ref||!o.match?4:o.match.bad?3:1}
+function connectDB(){
+ return new Promise((ok,no)=>{
+ const r=indexedDB.open('hive28',1)
+ r.onupgradeneeded=()=>r.result.createObjectStore('state')
+ r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>no(r.error)
+ })
+}
+function local(obj){
+ return new Promise((ok,no)=>{
+ const t=db.transaction('state',obj?'readwrite':'readonly'),s=t.objectStore('state')
+ const r=obj?s.put(obj,'field'):s.get('field')
+ t.oncomplete=()=>ok(r.result);t.onabort=()=>no(Error('本机存储不足，请先导出进度'))
+ })
+}
+const hostAddr=location.hostname
+const onPC=hostAddr==='127.0.0.1'
+async function api(value){
+ const url='http://'+ip+':18228/api/28'
+ let result
+ if(window.Hive){
+  result=await new Promise((ok,no)=>{
+   window.hiveResult=(str)=>{try{ok(JSON.parse(str))}catch{no(Error('无法连接电脑，请检查地址和 Wi-Fi'))}}
+   Hive.sync(ip,key,value?JSON.stringify(value):'')
+  })
+ }else{
+  const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),18000)
+  try{
+   let r=await fetch(url,{method:value?'POST':'GET',headers:{'X-Project':key},body:value?JSON.stringify(value):undefined,signal:ctl.signal})
+   result=await r.json()
+  }finally{clearTimeout(id)}
+ }
+ if(result.error)throw Error(result.error)
+ return result
+}
+function active(){return data.projects.find(p=>p.id===data.selected)}
+async function openStore(remote){
+ let next=remote?await api():await local()
+ if(!next||!next.projects?.length){
+  const p=demoProject()
+  next={projects:[p],selected:p.id,rev:next?.rev||0}
+  if(remote)next.rev=(await api(next)).rev
+  else await local(next)
+ }
+ data=next;online=remote;rev=next.rev;filter=0;draw()
+}
+async function commit(change){
+ const next=JSON.parse(JSON.stringify(data))
+ const p=next.projects.find(x=>x.id===next.selected)
+ change(next,p)
+ if(online)next.rev=(await api(next)).rev
+ else await local(next)
+ data=next;rev=next.rev;draw()
+}
+async function task(fn){
+ if(busy)return
+ busy=true;document.querySelectorAll('main input:not(dialog *),main button:not(dialog *),main select:not(dialog *)').forEach(b=>b.disabled=true)
+ try{tell('');await fn()}catch(e){tell((e.message||'操作失败')+' · 未提交的内容请重试',true)}
+ finally{busy=false;document.querySelectorAll('main input:not(dialog *),main button:not(dialog *),main select:not(dialog *)').forEach(b=>b.disabled=false)}
+}
+async function startup(){
+ $('tools').hidden=location.protocol!=='http:'
+ await connectDB()
+ await openStore(false)
+ const link=new URLSearchParams(location.hash.slice(1))
+ $('address').value=hostAddr&&hostAddr!=='saig.invalid'?hostAddr:(localStorage.hiveIP||'')
+ $('pin').value=link.get('k')||sessionStorage.hiveKey||''
+ if(location.hash)history.replaceState(null,'',location.pathname)
+ if($('pin').value&&$('address').value){try{await linkPC()}catch(e){$('sync').open=true;throw e}}
+ else if(location.protocol==='http:')$('sync').open=true
+}
+async function linkPC(){
+ const addr=$('address').value.trim(),pin=$('pin').value.trim()
+ if(!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.2$)/.test(addr)||!/^\d{1,3}(\.\d{1,3}){3}$/.test(addr)||!/^\d{10}$/.test(pin))throw Error('请核对内网 IP 与十位连接码')
+ const prev=[ip,key];ip=addr;key=pin
+ try{await openStore(true)}catch(e){[ip,key]=prev;throw e}
+ localStorage.hiveIP=addr;sessionStorage.hiveKey=pin;$('sync').open=false;tell('已连接电脑，当前项目自动同步')
+}
+$('connect').onclick=()=>task(linkPC)
+$('disconnect').onclick=()=>task(async()=>{delete sessionStorage.hiveKey;$('pin').value='';await openStore(false);$('sync').open=false})
+$('projects').onchange=e=>task(async()=>{filter=0;await commit(s=>s.selected=e.target.value)})
+function append(p){filter=0;return commit(s=>{s.projects.push(p);s.selected=p.id})}
+$('demo').onclick=()=>task(async()=>{await append(demoProject());$('setup').open=false})
+async function recognize(im){
+ try{return (await words(im)).replace(/\s+/g,' ').trim()}catch{return ''}
+}
+async function prepare(file){
+ if(!file||file.size>32*1024*1024)throw Error('请选择 32 MB 内的照片')
+ const im=await bitmap(await dataURL(file)),scale=Math.min(1,960/Math.max(im.width,im.height))
+ const c=canvas(im.width*scale,im.height*scale),g=c.getContext('2d')
+ g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height)
+ return c.toDataURL('image/jpeg',.83)
+}
+$('create').onclick=()=>task(async()=>{
+ const title=$('project').value.trim(),names=$('names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),files=[...$('refs').files]
+ const n=Math.max(names.length,files.length)
+ if(!title||!n||n>40||names.length&&files.length&&names.length!==files.length)throw Error('请填写新项目名，点位和参考图数量需一致，最多 40 个')
+ const points=[]
+ for(let i=0;i<n;i++){
+  const f=files[i],ref=f?await prepare(f):'',text=ref?await recognize(await bitmap(ref)):''
+  tell('整理参考图 '+(i+1)+' / '+n)
+  const keyword=text.match(/签到台|签到处|主舞台|入口|出口|茶歇区|展台|服务台|合影区|打卡区|接待处|咨询台|指引牌|休息区|展位|舞台|展区/)
+  const name=names[i]||keyword?.[0]||text.split(' ').find(x=>/[\u4e00-\u9fa5]{2}/.test(x))||f.name.replace(/\.[^.]+$/,'')
+  points.push({name:name.slice(0,50),ref,text})
+ }
+ await append(fresh(title,points));$('setup').open=false;$('refs').value='';$('names').value='';$('project').value='';tell('已建立 '+n+' 个点位，请核对名称')
+})
+function draw(){
+ const p=active(),arr=p.points,nums=labels.map((_,i)=>arr.filter(o=>!i||status(o)===i).length)
+ $('net').textContent=online?'● 电脑同步':'● 本机离线'
+ $('syncTitle').textContent=online?'已连接 · '+ip:'连接电脑 · 同步进度'
+ $('title').textContent=p.title
+ $('projects').innerHTML=data.projects.map(q=>'<option value="'+esc(q.id)+'" '+(q.id===p.id?'selected':'')+'>'+esc(q.title)+'</option>').join('')
+ $('progress').innerHTML='<div class="stack"><div class="row between"><div><b>'+nums[1]+' / '+arr.length+'</b>　已完成</div><small>'+Math.round(100*nums[1]/arr.length)+'%</small></div><div class=track><div style="width:'+nums[1]*100/arr.length+'%"></div></div><small>缺项 '+nums[2]+'　 ·　不符待核 '+nums[3]+'　 ·　待比对 '+nums[4]+'</small></div>'
+ $('tabs').innerHTML=labels.map((l,i)=>'<button class="'+(filter===i?'selected':'')+'" onclick="filter='+i+';draw()">'+l+'</button>').join('')
+ $('list').innerHTML=arr.map((o,i)=>{
+  const s=status(o)
+  if(filter&&filter!==s)return ''
+  const btn=(role,label,camera=false)=>'<label class="btn '+(camera?'primary':'')+'">'+label+'<input hidden id="'+role+i+'" type=file accept="image/*" '+(camera?'capture=environment':'')+' onchange="handle(this,'+i+',\''+role+'\')"></label>'
+  return '<article class=stack><div class=row><span class=number>'+code(i)+'</span><h3>'+esc(o.name)+'</h3><span class="pill '+(s===3?'warn':s!==1?'soft':'')+'">'+labels[s]+'</span></div><div class="split pair">'+[o.ref,o.photo].map((src,j)=>'<div>'+(src?'<img alt="点位照片" src="'+esc(src)+'" onclick="enlarge(this)">':'<div class=no>'+(j?'等待打卡':'待设参考图')+'</div>')+'<small>'+(j?'现场实拍':'点位参考')+'</small></div>').join('')+'</div><div class="row act">'+btn('camera','拍照打卡',true)+btn('photo','相册打卡')+'</div>'+(o.photo?'<div class="'+(s===1?'notice':'warn')+'">'+esc(o.match?.reason||'请补充参考图')+'<br>'+esc(o.time)+(o.manual?' · 人工'+esc(o.manual):'')+'</div><div class="row act"><button onclick="review('+i+',true)">复核通过</button><button onclick="review('+i+',false)">退回整改</button></div>':'')+'<details><summary class=sub>编辑点位与参考图</summary><div class=stack><input id="name'+i+'" value="'+esc(o.name)+'" maxlength=50><div class="row act"><button onclick="renamePoint('+i+')">保存名称</button>'+btn('ref','设参考图')+'</div></div></details></article>'
+ }).join('')||'<article>此分类暂无点位</article>'
+}
+function enlarge(el){$('zoom').querySelector('img').src=el.src;$('zoom').showModal()}
+function stamp(){return new Date().toLocaleString('zh-CN',{hour12:false})}
+function review(i,ok){task(()=>commit((s,p)=>{p.points[i].manual=ok?'通过':'退回';p.points[i].review=stamp()}))}
+function renamePoint(i){const name=$('name'+i).value.trim();if(name)task(()=>commit((s,p)=>p.points[i].name=name))}
+$('report').onclick=()=>{const p=active();csv('内部进度表.csv',[['项目','编号','点位','状态','打卡时间','判据','复核','复核时间','回执编号'],...p.points.map((o,i)=>[p.title,code(i),o.name,labels[status(o)],o.time||'',o.match?.reason||'',o.manual||'',o.review||'',o.receipt||''])])}

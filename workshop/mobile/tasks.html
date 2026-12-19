@@ -1,0 +1,148 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>蜂鸟 · 发任务与现场进度</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Microsoft YaHei",sans-serif;color:#163533;background:#f0f4f0}header{background:#123836;color:white}.wrap{width:min(1270px,95%);margin:auto}.flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header .wrap{padding:14px 0}header b{font-size:19px}header a{color:white;text-decoration:none}#signal{margin-left:auto;color:#d1fa85;font-size:14px}
+main{padding:20px 0}h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:18px}h3{font-size:16px}.layout{display:grid;grid-template-columns:320px 1fr;gap:19px;align-items:start;margin:16px 0}.stack{display:grid;gap:14px}.card,aside,article,dialog{border:1px solid #d9e4df;border-radius:17px;background:white;padding:17px;min-width:0}
+button,select,input,textarea,a.link{border:1px solid #cbd9d2;background:white;max-width:100%;border-radius:10px;color:#16433c;padding:10px 13px;font:inherit}button,.link{cursor:pointer;font-weight:bold;text-decoration:none}select,textarea{width:100%;margin-top:6px}button:hover,.link:hover{border-color:#1a9475}.go{background:#096a55;color:white;border-color:#096a55}.bright{background:#d7f881;border:0;color:#173d34}.muted,small,label{color:#58736e;font-size:13px}.between{justify-content:space-between}#ticket,#installation{text-align:center}#ticket img,#installation img{margin:0 auto;width:210px;max-width:100%;display:block;image-rendering:pixelated}#ticket{border-top:1px solid #dfe6e0;padding-top:12px}#ticket h3{color:#0a6956}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:13px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.photo,.absent{display:grid;place-items:center;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#eef3ef}.absent{color:#6c837c;border:1px dashed #a9c6bb}.photo{cursor:zoom-in}.status{padding:4px 10px;border-radius:7px;color:#08715b;background:#e3f4eb;font-size:13px}.attention{color:#a35404;background:#fff1da}.banner{background:#133c37;color:white;border-radius:16px;padding:17px 20px}.banner b{color:#d4f67e;font-size:27px}#notice{color:#a8481b}#notice:empty,[hidden]{display:none!important}.log{background:#eef6f0;padding:10px;border-radius:9px;font-size:14px}#feed{padding:12px 0;color:#45635b}dialog{max-width:min(92%,790px);text-align:center;color:inherit}dialog::backdrop{background:#0f2828ad}#big img{max-height:72vh;max-width:100%;display:block;margin:12px auto}#installation img{width:292px}.code{font:bold 14px monospace;color:#6e837d}article .flex{gap:7px}article button{font-size:14px;padding:8px 11px}.help{padding:10px 12px;background:#e7f3ed;border-radius:9px;font-size:13px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}header .wrap{gap:7px}.wrap{width:93%}}
+#timeline{overflow:auto;border:1px solid #d3e2da;background:white;border-radius:14px;margin:14px 0}.meter{height:7px;overflow:hidden;background:#41665e;border-radius:4px;width:100%}.meter div{height:100%;background:#cfef81}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-size:13px}td,th{padding:9px 12px;border-bottom:1px solid #ecf0eb}th{background:#e6efe9}td button{font-size:13px;padding:3px 8px}tr:hover{background:#f1f8f5}.layout>div{min-width:0}#timeline .flex{padding:12px 14px}#timeline button{font-size:13px;min-height:30px}.scroll{overflow:auto}#cards img{object-fit:contain}
+</style>
+<header><div class="wrap flex"><b>蜂鸟　/　现场调度</b><a href="/26">场地图</a><a href="/27">物料报价</a><a href="/28" target="_blank">其他项目</a><span id=signal>正在连接</span><button class=bright id=install>① 手机安装 APP</button></div></header>
+<main class=wrap><div class="flex between"><h1>物料验收与打卡进度</h1><span class=muted id=host></span></div><p id=phone class=muted>等待手机同步</p><p id=notice></p><div class=layout>
+<aside class=stack><label>项目<select id=project></select></label>
+<button id=activate hidden>切换手机到此项目</button><div id=autoPanel class=stack hidden><h2>拍照后自动定位</h2><div class=help>手机直接拍照或选图。电脑匹配场地特征，按 #26 清单核对物料件数。构图、方向与摆放不计分。</div><label class=go style="padding:12px;text-align:center;cursor:pointer;border-radius:10px">从电脑上传现场照片<input type=file id=direct accept="image/*" hidden></label><div id=log28></div><small>仅统计当前照片可见物料。重复照片不累加，遮挡请补拍。人工输入实数后，数量一致才能通过。</small><div id=inbox class=stack></div></div>
+<div class=stack id=manualPanel><h2>② 发布拍照任务</h2><label>指定点位<select id=point></select></label>
+<label>拍摄要求<textarea id=note rows=3 maxlength=140 placeholder="拍清立柱标识，并带上周边环境。"></textarea></label>
+<button class=go id=publish>发布到手机</button><button id=batch>发布全部未完成点位</button><small>已发任务及已有回执会保留。</small>
+<div id=ticket></div><div class=help>③ 手机前台约每 3 秒同步。选点位拍照或从相册上传后，右侧会显示回执。</div></div></aside>
+<div><div class="banner flex between" id=count></div><div id=feed></div><section id=timeline><div class="flex between"><h2>实时进度表</h2><button id=report>导出进度表 CSV</button></div><div class=scroll><table><thead><tr><th>点位</th><th>验收内容</th><th>可见或复核 / 目标</th><th>进度</th><th>最后打卡 / 回执</th><th>方式</th></tr></thead><tbody id=timelineRows></tbody></table></div></section><div id=cards></div></div></div></main>
+<dialog id=installation><h2>用手机浏览器扫码安装「蜂鸟打卡」</h2><img id=apk alt="下载安卓 APK"><p>安卓 8.0 及以上 · 先连电脑所在 Wi-Fi</p><p class=muted>下载 Hive28.apk 后点开安装。新版 6.0 可直接覆盖安装，保留应用数据。</p><p class=muted>首页直接拍照或选图。断网时先保存，连上后点「上传」。</p><br><a class=link href="/Hive28.apk">电脑下载 APK</a>　<button class=go onclick="this.parentNode.close()">已安装，查看进度</button></dialog>
+<dialog id=counts><h2 id=countTitle></h2><canvas id=overlay style="max-width:100%;max-height:52vh;margin:10px auto;display:block"></canvas><p id=note28></p><div id=actual class=flex style="margin:12px"></div><div class="flex between"><button onclick="$('counts').close()">关闭</button><button class=go id=confirm28>提交复核实数</button></div></dialog><dialog id=big><img><button onclick="this.parentNode.close()">关闭</button></dialog>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let data,seq=0,oldKey='',installed=false
+function project(){return data.projects.find(p=>p.id===$('project').value)||data.projects[0]}
+function selected(){return project().points[+$('point').value]}
+async function qr(url,id){
+ const res=await fetch('/qr',{method:'POST',body:url})
+ if(!res.ok)throw Error('二维码生成失败')
+ const el=$(id);if(!el)return
+ const next=URL.createObjectURL(await res.blob());if(el.src)URL.revokeObjectURL(el.src);el.src=next
+}
+function ticket(){
+ const p=selected(),t=p.ticket,tag=p.code+':'+(t?.id||'')
+ if(tag===oldKey)return
+ oldKey=tag
+ $('ticket').innerHTML=t?'<h3>'+p.code+'　'+esc(p.name)+'</h3><p class="status" style="margin:10px 0">已发布 · 手机自动同步</p><p>任务 '+t.id+'</p><small>'+esc(t.note)+'</small><p><button onclick="loadBoard(\'cancel\')">撤回任务</button></p>':'<p class=muted>等待发布，手机会自动接收</p>'
+ $('publish').textContent=t?'更新并重新发布':'发布到手机'
+}
+function switchPoint(){const t=selected().ticket;$('note').value=t?.note||'';ticket()}
+function projectMenu(){
+ const p=project()
+ $('point').innerHTML=p.points.map(o=>'<option value="'+o.index+'">'+o.code+' · '+esc(o.name)+'</option>').join('')
+ oldKey='';switchPoint()
+}
+const names28={S:'大屏',C:'椅',T:'桌',B:'展板',W:'柱套'}
+const tally=o=>Object.entries(o.target||{}).map(([k,v])=>names28[k]+' '+(o.actual[k]??'—')+'/'+v).join('　')||'—'
+function draw(){
+ const rows=project().points,auto=!!Object.keys(rows[0]?.target||{}).length
+ const current=data.selected===project().id
+ $('activate').hidden=current;$('direct').disabled=!current
+ $('manualPanel').hidden=auto;$('autoPanel').hidden=!auto
+ $('inbox').innerHTML=auto&&current?(data.unplaced||[]).map((p,i)=>'<div class="stack log"><b>待定位　'+esc(p.receipt)+'</b><img class=photo onclick="zoom(this)" src="'+esc(p.photo)+'"><select id="move'+i+'">'+rows.map(r=>'<option value="'+r.index+'">'+r.code+' '+esc(r.name)+'</option>').join('')+'</select><button onclick="assignPhoto('+i+')">指定点位并核数</button></div>').join(''):''
+ const ok=rows.filter(o=>o.status==='已完成').length,missing=rows.filter(o=>o.status==='缺项').length
+ $('count').innerHTML='<span><b>'+rows.filter(o=>o.receipt).length+' / '+rows.length+'</b> 已打卡　'+ok+' 已完成验收</span><span>缺项 '+missing+'　·　需复核 '+(rows.length-ok-missing)+'</span>'
+ const percent=rows.length?Math.round(rows.filter(o=>o.receipt).length/rows.length*100):0
+ $('count').innerHTML+='<strong>打卡 '+percent+'%</strong><div class=meter><div style="width:'+percent+'%"></div></div>'
+ $('timelineRows').innerHTML=rows.map(o=>'<tr><td><button onclick="pick('+o.index+')">'+o.code+'　'+esc(o.name)+'</button></td><td>'+esc(o.scope||'按参考图验收')+'</td><td>'+tally(o)+'</td><td><span class="status '+(o.status==='已完成'?'':'attention')+'">'+o.status+'</span></td><td>'+esc(o.time||'—')+'<br>'+esc(o.receipt)+'</td><td>'+(o.target&&Object.keys(o.target).length?'自动定位':o.ticket?'已发':'未发')+'</td></tr>').join('')
+ const last=rows.filter(o=>o.receipt).sort((a,b)=>b.time.localeCompare(a.time))[0]
+ $('feed').textContent=last?'最近回执　'+last.code+' · '+last.receipt+'　'+last.time:'等待手机上传，收到照片后会自动更新'
+ $('cards').innerHTML=rows.map(o=>'<article id="card'+o.index+'" class=stack><div class="flex between"><span class=code>'+o.code+'</span><h3>'+esc(o.name)+'</h3><span class="status '+(o.status!=='已完成'?'attention':'')+'">'+o.status+'</span></div>'+
+ '<div class=pair>'+[o.ref,o.photo].map((s,i)=>'<div>'+(s?'<img class=photo src="'+esc(s)+'" onclick="zoom(this)">':'<div class=absent>'+(i?'等待上传':'待设参考图')+'</div>')+'<small>'+(i?'现场照片':'点位参考')+'</small></div>').join('')+'</div>'+
+ (o.time?'<div class=log>'+esc(o.time)+'<br>'+esc(o.receipt)+'　'+esc(o.reason)+'</div>':'')+
+ (auto?'<b>'+tally(o)+'</b><div class=flex>'+(o.photo&&current?'<button class=go onclick="verifyPhoto('+o.index+')">看框与复核数量</button><button onclick="loadBoard(\'reject\','+o.index+')">退回补拍</button>':'<small>等待师傅拍照 · '+esc(o.scope)+'</small>')+'</div>':
+ '<small>'+(o.ticket?'任务 '+o.ticket.id+' · '+(o.ticket.done?'已回传':'待拍摄'):'暂无任务')+'</small><div class=flex><button onclick="pick('+o.index+')">'+(o.ticket?'查看任务':'选此点发布')+'</button>'+(o.photo?'<button class=go onclick="loadBoard(\'approve\','+o.index+')">复核通过</button><button onclick="loadBoard(\'reject\','+o.index+')">退回整改</button>':'')+'</div>')+'</article>').join('')
+ ticket()
+}
+function zoom(el){$('big').querySelector('img').src=el.src;$('big').showModal()}
+function pick(i){$('point').value=i;switchPoint();if(!$('autoPanel').hidden){const card=$('card'+i);card?.scrollIntoView({block:'center'});if(card)card.style.outline='2px solid #0c886d';return}$('point').scrollIntoView({block:'nearest'});$('point').focus()}
+async function loadBoard(action,index){
+ const turn=++seq
+ try{
+ const init=action?{method:'POST',headers:{'X-Hive':'board'},body:JSON.stringify({action,index:index??+$('point').value,project:project().id,note:$('note').value,rev:data.rev})}:{}
+ const v=await (await fetch('/board',init)).json()
+ if(v.error)throw Error(v.error)
+ if(turn!==seq)return
+ const reset=!data||v.selected!==data.selected||JSON.stringify(data.projects.map(p=>[p.id,p.title,p.points.map(o=>o.name)]))!==JSON.stringify(v.projects.map(p=>[p.id,p.title,p.points.map(o=>o.name)]))
+ data=v
+ if(reset){
+ $('project').innerHTML=data.projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')
+ $('project').value=data.selected;projectMenu();const n=project().points.find(o=>o.code===location.hash.slice(1));if(n)setTimeout(()=>pick(n.index),50)
+ }
+ $('host').textContent='项目内网　'+data.host
+ $('notice').textContent='';draw()
+ if(location.hash==='#install'){history.replaceState(null,'',location.pathname);$('install').click()}
+ }catch(e){$('notice').textContent=e.message}
+}
+$('activate').onclick=()=>loadBoard('activate')
+$('batch').onclick=()=>loadBoard('all')
+$('report').onclick=()=>{
+ const columns=[['编号','点位','验收内容','可见或复核 / 目标','坐标 m','进度','时间','回执','判定依据','发布状态'],...project().points.map(o=>[o.code,o.name,o.scope,tally(o),o.xy?.join(' / '),o.status,o.time,o.receipt,o.reason,o.target&&Object.keys(o.target).length?'自动定位':o.ticket?'已发':'未发'])]
+ const content=columns.map(row=>row.map(v=>'"'+String(v??'').replace(/^(?=\s*[+=@-])/,"'").replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+content],{type:'text/csv'}));a.download='现场进度表.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+$('project').onchange=()=>{projectMenu();draw()};$('point').onchange=switchPoint
+$('install').onclick=async()=>{if(!data)return;await qr(data.install,'apk');$('installation').showModal()}
+window.addEventListener('hashchange',()=>{if(location.hash==='#install'&&data){history.replaceState(null,'',location.pathname);if(!$('installation').open)$('install').click()}})
+$('publish').onclick=()=>loadBoard('publish')
+async function act28(cmd){
+ const res=await (await fetch('/board',{method:'POST',headers:{'X-Hive':'board'},body:JSON.stringify({...cmd,project:project().id})})).json()
+ if(res.error)throw Error('请刷新后重试，件数应为 0 到 500 的整数。')
+ await loadBoard()
+}
+async function assignPhoto(i){
+ const receipt=data.unplaced[i].receipt,index=+$('move'+i).value
+ if(project().points[index].photo&&!confirm('以当前照片更新该点位的核对结果？'))return
+ $('log28').textContent='正在核数…'
+ try{await act28({action:'assign28',index,receipt,rev:data.rev});$('log28').textContent='已归位，请核数。'}catch(e){$('log28').textContent=e.message}
+}
+async function verifyPhoto(i){
+ const o=project().points[i],rev=data.rev
+ const img=new Image;img.src=o.photo;await img.decode()
+ const c=$('overlay'),g=c.getContext('2d'),w=c.width=img.width,h=c.height=img.height
+ g.drawImage(img,0,0)
+ for(const [k,prob,l,t,r,b] of o.boxes||[]){
+  g.fillStyle=g.strokeStyle=({T:'#ffcd52',C:'#52e8ff',W:'#a3f789',B:'#ff99dc',S:'#6ffff0'})[k]
+  g.lineWidth=4;g.strokeRect(l*w,t*h,(r-l)*w,(b-t)*h)
+  g.font='bold 22px Microsoft YaHei';const label=names28[k]+' '+Math.round(100*prob)+'%'
+  g.fillRect(l*w,t*h,g.measureText(label).width+10,32);g.fillStyle='#0a1b22';g.fillText(label,l*w+5,t*h+24)
+ }
+ $('countTitle').textContent=o.code+' · '+o.name
+ $('note28').textContent='清单　'+o.scope+'　|　'+(o.boxes?.length?'框为模型建议，按现场实数修正':'没有识别框，请核实实际件数')
+ $('actual').innerHTML=Object.keys(o.target).map(k=>'<label>'+names28[k]+' 实数 <input style="width:86px" type=number min=0 max=500 id="v'+k+'" value="'+(o.actual[k]??'')+'"></label>').join('')
+ $('confirm28').onclick=async()=>{
+  const actual=Object.fromEntries(Object.keys(o.target).map(k=>[k,$('v'+k).valueAsNumber]))
+  if(!Object.values(actual).every(v=>Number.isInteger(v)&&v>=0&&v<=500))return alert('请逐项填写实际件数。')
+  try{await act28({action:'confirm',index:i,rev,actual});$('counts').close()}catch(e){alert(e.message)}
+ }
+ $('counts').showModal()
+}
+$('direct').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return
+ $('direct').disabled=true;$('log28').textContent='正在定位、核对可见物料…'
+ try{
+ const res=await (await fetch('/task',{method:'POST',body:file,headers:{'X-Hive':'auto','X-Upload':'browser-'+Date.now()}})).json()
+ $('log28').textContent=res.error||res.reason;await loadBoard()
+ }catch{$('log28').textContent='上传失败，请重试。'}finally{$('direct').disabled=false}
+}
+async function phoneStatus(){
+ try{
+  const {age,version}=await(await fetch('/board',{headers:{'X-Hive':'phone-status'}})).json()
+  $('phone').textContent=age==null||age<0?'尚未收到手机同步 · 打开 APP 后将显示连接状态':(age<=12?'● 手机已连接':'最近一次手机同步')+'　'+version+'　·　'+age+' 秒前'
+ }catch{$('phone').textContent='等待电脑服务恢复'}
+}
+phoneStatus();setInterval(phoneStatus,3000)
+const stream=new EventSource('/events')
+stream.onmessage=()=>{$('signal').textContent='● 实时同步';loadBoard()}
+stream.onerror=()=>{$('signal').textContent='正在重连…'}
+loadBoard()
+</script></html>
